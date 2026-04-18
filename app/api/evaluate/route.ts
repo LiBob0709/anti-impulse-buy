@@ -25,11 +25,12 @@ const provider = hasDeepSeekConfig || hasCompatibleConfig
     })
   : openai;
 
-const modelName =
-  process.env.OPENAI_COMPATIBLE_MODEL ||
-  process.env.DEEPSEEK_MODEL ||
-  process.env.OPENAI_MODEL ||
-  "gpt-4o-mini";
+const modelName = hasDeepSeekConfig || hasCompatibleConfig
+  ?
+      process.env.OPENAI_COMPATIBLE_MODEL ||
+      process.env.DEEPSEEK_MODEL ||
+      "deepseek-chat"
+  : process.env.OPENAI_MODEL || "gpt-4o-mini";
 
 function parseJsonObject(text: string) {
   const fenced = text

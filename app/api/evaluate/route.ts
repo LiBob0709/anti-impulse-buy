@@ -25,11 +25,14 @@ const provider = hasDeepSeekConfig || hasCompatibleConfig
     })
   : openai;
 
+const compatibleModelName = (
+  process.env.OPENAI_COMPATIBLE_MODEL ||
+  process.env.DEEPSEEK_MODEL ||
+  "deepseek-chat"
+).trim();
+
 const modelName = hasDeepSeekConfig || hasCompatibleConfig
-  ?
-      process.env.OPENAI_COMPATIBLE_MODEL ||
-      process.env.DEEPSEEK_MODEL ||
-      "deepseek-chat"
+  ? compatibleModelName
   : process.env.OPENAI_MODEL || "gpt-4o-mini";
 
 function parseJsonObject(text: string) {
@@ -118,8 +121,7 @@ export async function POST(req: Request) {
     Please generate the cooling-off report in Simplified Chinese.`;
 
     if (isCompatibleProvider) {
-      const { text } = await generateText({
-        model: provider.chat(modelName),
+      const compatibleRequest = {
         system: `${systemPrompt}
 
 Return ONLY one JSON object with these exact keys:
@@ -131,7 +133,29 @@ Return ONLY one JSON object with these exact keys:
 
 Do not include markdown, code fences, or extra text.`,
         prompt: userPrompt,
-      });
+      };
+
+      let text: string;
+
+      try {
+        ({ text } = await generateText({
+          model: provider.chat(modelName),
+          ...compatibleRequest,
+        }));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "unknown error";
+        const shouldRetryWithDeepSeekDefault =
+          modelName !== "deepseek-chat" && /model\s*not\s*exist/i.test(message);
+
+        if (!shouldRetryWithDeepSeekDefault) {
+          throw error;
+        }
+
+        ({ text } = await generateText({
+          model: provider.chat("deepseek-chat"),
+          ...compatibleRequest,
+        }));
+      }
 
       const parsed = parseJsonObject(text);
       const object = evaluationSchema.parse(parsed);
